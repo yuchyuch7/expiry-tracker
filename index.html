@@ -306,6 +306,10 @@
       <label>物品名稱</label>
       <input type="text" id="f-name" placeholder="例：維他命 C、防曬乳" maxlength="40">
     </div>
+    <div class="form-group">
+      <label>品牌（選填）</label>
+      <input type="text" id="f-brand" placeholder="例：Now Foods、Dr.Wu" maxlength="40">
+    </div>
     <div class="form-row">
       <div class="form-group">
         <label>類別</label>
@@ -376,7 +380,7 @@
         <div class="card-icon">${cat.icon}</div>
         <div class="card-body">
           <div class="card-name">${escHtml(item.name)}</div>
-          <div class="card-meta">${cat.label}　到期：${dateStr}${item.note ? '　' + escHtml(item.note) : ''}</div>
+          <div class="card-meta">${item.brand ? escHtml(item.brand) + '　' : ''}${cat.label}　到期：${dateStr}${item.note ? '　' + escHtml(item.note) : ''}</div>
         </div>
         <span class="card-badge ${badge.cls}">${badge.text}</span>
         <button class="delete-btn" onclick="deleteItem('${item.id}')" title="刪除">✕</button>
@@ -451,6 +455,7 @@
 
   function openModal() {
     document.getElementById('f-name').value = '';
+    document.getElementById('f-brand').value = '';
     document.getElementById('f-date').value = '';
     document.getElementById('f-note').value = '';
     document.getElementById('f-cat').value = 'medicine';
@@ -467,15 +472,16 @@
   }
 
   function saveItem() {
-    const name = document.getElementById('f-name').value.trim();
-    const date = document.getElementById('f-date').value;
-    const cat  = document.getElementById('f-cat').value;
-    const note = document.getElementById('f-note').value.trim();
+    const name  = document.getElementById('f-name').value.trim();
+    const brand = document.getElementById('f-brand').value.trim();
+    const date  = document.getElementById('f-date').value;
+    const cat   = document.getElementById('f-cat').value;
+    const note  = document.getElementById('f-note').value.trim();
 
     if (!name) { alert('請輸入物品名稱'); return; }
     if (!date) { alert('請選擇到期日'); return; }
 
-    items.push({ id: Date.now().toString(), name, date, cat, note });
+    items.push({ id: Date.now().toString(), name, brand, date, cat, note });
     save();
     render();
     closeModal();
