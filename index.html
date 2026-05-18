@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#1e40af">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="效期管家">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <title>效期管家</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --red: #ef4444;
+      --orange: #f97316;
+      --yellow: #eab308;
+      --green: #22c55e;
+      --blue: #2563eb;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100dvh;
+      padding-bottom: 100px;
+    }
+
+    /* Header */
+    header {
+      background: var(--blue);
+      color: white;
+      padding: 20px 20px 16px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 2px 8px rgba(0,0,0,.15);
+    }
+    header h1 { font-size: 1.25rem; font-weight: 700; }
+    header p { font-size: .8rem; opacity: .75; margin-top: 2px; }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      background: white;
+      border-bottom: 2px solid var(--border);
+      position: sticky;
+      top: 72px;
+      z-index: 99;
+    }
+    .tab-btn {
+      flex: 1;
+      padding: 12px 8px;
+      font-size: .9rem;
+      font-weight: 600;
+      color: var(--muted);
+      background: none;
+      border: none;
+      cursor: pointer;
+      border-bottom: 3px solid transparent;
+      margin-bottom: -2px;
+      transition: all .2s;
+    }
+    .tab-btn.active { color: var(--blue); border-bottom-color: var(--blue); }
+
+    /* Sections */
+    section { display: none; padding: 16px; }
+    section.active { display: block; }
+
+    /* Alert banner */
+    .alert-banner {
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 16px;
+    }
+    .alert-banner h2 { font-size: .85rem; color: var(--red); font-weight: 700; margin-bottom: 8px; }
+    .alert-count { font-size: 2rem; font-weight: 800; color: var(--red); line-height: 1; }
+    .alert-sub { font-size: .8rem; color: var(--muted); margin-top: 2px; }
+
+    /* Cards */
+    .card-list { display: flex; flex-direction: column; gap: 10px; }
+    .card {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,.06);
+      border-left: 4px solid transparent;
+      position: relative;
+    }
+    .card.expired { border-left-color: var(--red); background: #fff5f5; }
+    .card.warn-7  { border-left-color: var(--orange); }
+    .card.warn-30 { border-left-color: var(--yellow); }
+    .card.safe    { border-left-color: var(--green); }
+
+    .card-icon { font-size: 1.6rem; flex-shrink: 0; }
+    .card-body { flex: 1; min-width: 0; }
+    .card-name { font-size: .95rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .card-meta { font-size: .78rem; color: var(--muted); margin-top: 2px; }
+    .card-badge {
+      font-size: .72rem;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      flex-shrink: 0;
+    }
+    .badge-expired { background: #fee2e2; color: var(--red); }
+    .badge-7       { background: #ffedd5; color: var(--orange); }
+    .badge-30      { background: #fef9c3; color: #a16207; }
+    .badge-safe    { background: #dcfce7; color: #15803d; }
+
+    .delete-btn {
+      background: none;
+      border: none;
+      color: #cbd5e1;
+      font-size: 1.1rem;
+      cursor: pointer;
+      padding: 4px;
+      flex-shrink: 0;
+      line-height: 1;
+    }
+    .delete-btn:hover { color: var(--red); }
+
+    /* Filter bar */
+    .filter-bar {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    .filter-chip {
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: .8rem;
+      font-weight: 600;
+      border: 1.5px solid var(--border);
+      background: white;
+      color: var(--muted);
+      cursor: pointer;
+      transition: all .15s;
+    }
+    .filter-chip.active { background: var(--blue); color: white; border-color: var(--blue); }
+
+    /* Empty state */
+    .empty {
+      text-align: center;
+      padding: 48px 20px;
+      color: var(--muted);
+    }
+    .empty-icon { font-size: 3rem; margin-bottom: 12px; }
+    .empty p { font-size: .9rem; }
+
+    /* Section title */
+    .section-title {
+      font-size: .8rem;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      margin: 16px 0 8px;
+    }
+    .section-title:first-child { margin-top: 0; }
+
+    /* FAB */
+    .fab {
+      position: fixed;
+      bottom: 28px;
+      right: 24px;
+      z-index: 200;
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      background: var(--blue);
+      color: white;
+      font-size: 1.6rem;
+      border: none;
+      box-shadow: 0 4px 16px rgba(37,99,235,.45);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform .15s;
+    }
+    .fab:active { transform: scale(.93); }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,.4);
+      z-index: 300;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .2s;
+    }
+    .modal-backdrop.open { opacity: 1; pointer-events: all; }
+    .modal {
+      background: white;
+      border-radius: 20px 20px 0 0;
+      padding: 24px 20px 40px;
+      width: 100%;
+      max-width: 480px;
+      transform: translateY(100%);
+      transition: transform .25s cubic-bezier(.32,.72,0,1);
+    }
+    .modal-backdrop.open .modal { transform: translateY(0); }
+    .modal h2 { font-size: 1.05rem; font-weight: 700; margin-bottom: 20px; }
+
+    .form-group { margin-bottom: 16px; }
+    .form-group label { display: block; font-size: .82rem; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+    .form-group input, .form-group select {
+      width: 100%;
+      padding: 12px 14px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      font-size: .95rem;
+      color: var(--text);
+      background: white;
+      outline: none;
+      transition: border-color .15s;
+    }
+    .form-group input:focus, .form-group select:focus { border-color: var(--blue); }
+
+    .form-row { display: flex; gap: 12px; }
+    .form-row .form-group { flex: 1; }
+
+    .btn-primary {
+      width: 100%;
+      padding: 14px;
+      background: var(--blue);
+      color: white;
+      border: none;
+      border-radius: 12px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 4px;
+    }
+    .btn-primary:active { opacity: .85; }
+
+    .drag-handle {
+      width: 36px; height: 4px;
+      background: var(--border);
+      border-radius: 2px;
+      margin: 0 auto 20px;
+    }
+
+    /* Sort info */
+    .sort-info { font-size: .78rem; color: var(--muted); margin-bottom: 12px; text-align: right; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>📦 效期管家</h1>
+  <p>幫你追蹤家中物品的到期日</p>
+</header>
+
+<div class="tabs">
+  <button class="tab-btn active" onclick="switchTab('home')">⚠️ 警示</button>
+  <button class="tab-btn" onclick="switchTab('all')">📋 全部</button>
+  <button class="tab-btn" onclick="switchTab('add-tab')">➕ 新增</button>
+</div>
+
+<!-- 警示頁 -->
+<section id="home" class="active">
+  <div id="alert-banner"></div>
+  <div id="alert-list" class="card-list"></div>
+</section>
+
+<!-- 全部物品頁 -->
+<section id="all">
+  <div class="filter-bar">
+    <button class="filter-chip active" data-cat="all" onclick="setFilter('all')">全部</button>
+    <button class="filter-chip" data-cat="medicine" onclick="setFilter('medicine')">💊 藥品保健</button>
+    <button class="filter-chip" data-cat="skincare" onclick="setFilter('skincare')">🧴 保養清潔</button>
+    <button class="filter-chip" data-cat="other" onclick="setFilter('other')">📦 其他</button>
+  </div>
+  <div class="sort-info">依效期由近到遠排列</div>
+  <div id="all-list" class="card-list"></div>
+</section>
+
+<!-- 新增（Tab 直接開 Modal）-->
+<section id="add-tab"></section>
+
+<!-- 新增 Modal -->
+<div class="modal-backdrop" id="modal" onclick="closeOnBackdrop(event)">
+  <div class="modal">
+    <div class="drag-handle"></div>
+    <h2>新增物品</h2>
+    <div class="form-group">
+      <label>物品名稱</label>
+      <input type="text" id="f-name" placeholder="例：維他命 C、防曬乳" maxlength="40">
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>類別</label>
+        <select id="f-cat">
+          <option value="medicine">💊 藥品保健</option>
+          <option value="skincare">🧴 保養清潔</option>
+          <option value="other">📦 其他</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>到期日</label>
+        <input type="date" id="f-date">
+      </div>
+    </div>
+    <div class="form-group">
+      <label>備註（選填）</label>
+      <input type="text" id="f-note" placeholder="例：開封後 6 個月" maxlength="60">
+    </div>
+    <button class="btn-primary" onclick="saveItem()">儲存</button>
+  </div>
+</div>
+
+<button class="fab" onclick="openModal()" title="新增物品">＋</button>
+
+<script>
+  const CAT = {
+    medicine: { label: '藥品保健', icon: '💊' },
+    skincare:  { label: '保養清潔', icon: '🧴' },
+    other:     { label: '其他雜物', icon: '📦' },
+  };
+
+  let items = JSON.parse(localStorage.getItem('expiry-items') || '[]');
+  let currentFilter = 'all';
+
+  function save() {
+    localStorage.setItem('expiry-items', JSON.stringify(items));
+  }
+
+  function daysDiff(dateStr) {
+    const today = new Date(); today.setHours(0,0,0,0);
+    const d = new Date(dateStr); d.setHours(0,0,0,0);
+    return Math.round((d - today) / 86400000);
+  }
+
+  function statusOf(days) {
+    if (days < 0)   return 'expired';
+    if (days <= 7)  return 'warn-7';
+    if (days <= 30) return 'warn-30';
+    return 'safe';
+  }
+
+  function badgeOf(days) {
+    if (days < 0)  return { cls: 'badge-expired', text: '已過期' };
+    if (days === 0) return { cls: 'badge-7', text: '今天到期' };
+    if (days <= 7)  return { cls: 'badge-7', text: `剩 ${days} 天` };
+    if (days <= 30) return { cls: 'badge-30', text: `剩 ${days} 天` };
+    return { cls: 'badge-safe', text: `剩 ${days} 天` };
+  }
+
+  function renderCard(item) {
+    const days = daysDiff(item.date);
+    const status = statusOf(days);
+    const badge = badgeOf(days);
+    const cat = CAT[item.cat] || CAT.other;
+    const dateStr = new Date(item.date).toLocaleDateString('zh-TW', { year: 'numeric', month: 'long', day: 'numeric' });
+    return `
+      <div class="card ${status}">
+        <div class="card-icon">${cat.icon}</div>
+        <div class="card-body">
+          <div class="card-name">${escHtml(item.name)}</div>
+          <div class="card-meta">${cat.label}　到期：${dateStr}${item.note ? '　' + escHtml(item.note) : ''}</div>
+        </div>
+        <span class="card-badge ${badge.cls}">${badge.text}</span>
+        <button class="delete-btn" onclick="deleteItem('${item.id}')" title="刪除">✕</button>
+      </div>`;
+  }
+
+  function renderHome() {
+    const urgent = items
+      .filter(i => daysDiff(i.date) <= 30)
+      .sort((a, b) => new Date(a.date) - new Date(b.date));
+
+    const banner = document.getElementById('alert-banner');
+    const list   = document.getElementById('alert-list');
+
+    if (urgent.length === 0) {
+      banner.innerHTML = '';
+      list.innerHTML = `
+        <div class="empty">
+          <div class="empty-icon">✅</div>
+          <p>目前沒有即將到期的物品<br>保持的很好！</p>
+        </div>`;
+      return;
+    }
+
+    const expired = urgent.filter(i => daysDiff(i.date) < 0);
+    banner.innerHTML = `
+      <div class="alert-banner">
+        <h2>⚠️ 需要注意</h2>
+        <div class="alert-count">${urgent.length}</div>
+        <div class="alert-sub">項物品即將到期或已過期（含 ${expired.length} 項已過期）</div>
+      </div>`;
+
+    list.innerHTML = urgent.map(renderCard).join('');
+  }
+
+  function renderAll() {
+    const filtered = currentFilter === 'all'
+      ? [...items]
+      : items.filter(i => i.cat === currentFilter);
+
+    filtered.sort((a, b) => new Date(a.date) - new Date(b.date));
+
+    const list = document.getElementById('all-list');
+    if (filtered.length === 0) {
+      list.innerHTML = `
+        <div class="empty">
+          <div class="empty-icon">📭</div>
+          <p>這個類別還沒有物品<br>點右下角 ＋ 新增</p>
+        </div>`;
+      return;
+    }
+    list.innerHTML = filtered.map(renderCard).join('');
+  }
+
+  function render() { renderHome(); renderAll(); }
+
+  function setFilter(cat) {
+    currentFilter = cat;
+    document.querySelectorAll('.filter-chip').forEach(el => {
+      el.classList.toggle('active', el.dataset.cat === cat);
+    });
+    renderAll();
+  }
+
+  function switchTab(id) {
+    document.querySelectorAll('section').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    document.querySelector(`.tab-btn[onclick="switchTab('${id}')"]`).classList.add('active');
+    if (id === 'add-tab') { openModal(); switchTab('home'); }
+  }
+
+  function openModal() {
+    document.getElementById('f-name').value = '';
+    document.getElementById('f-date').value = '';
+    document.getElementById('f-note').value = '';
+    document.getElementById('f-cat').value = 'medicine';
+    document.getElementById('modal').classList.add('open');
+    setTimeout(() => document.getElementById('f-name').focus(), 300);
+  }
+
+  function closeModal() {
+    document.getElementById('modal').classList.remove('open');
+  }
+
+  function closeOnBackdrop(e) {
+    if (e.target === document.getElementById('modal')) closeModal();
+  }
+
+  function saveItem() {
+    const name = document.getElementById('f-name').value.trim();
+    const date = document.getElementById('f-date').value;
+    const cat  = document.getElementById('f-cat').value;
+    const note = document.getElementById('f-note').value.trim();
+
+    if (!name) { alert('請輸入物品名稱'); return; }
+    if (!date) { alert('請選擇到期日'); return; }
+
+    items.push({ id: Date.now().toString(), name, date, cat, note });
+    save();
+    render();
+    closeModal();
+  }
+
+  function deleteItem(id) {
+    if (!confirm('確定要刪除這個物品嗎？')) return;
+    items = items.filter(i => i.id !== id);
+    save();
+    render();
+  }
+
+  function escHtml(str) {
+    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  // Register service worker
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js');
+  }
+
+  render();
+</script>
+</body>
+</html>
