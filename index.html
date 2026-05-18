@@ -121,16 +121,19 @@
     .badge-30      { background: #fef9c3; color: #a16207; }
     .badge-safe    { background: #dcfce7; color: #15803d; }
 
-    .delete-btn {
+    .card-actions { display: flex; gap: 2px; flex-shrink: 0; }
+    .edit-btn, .delete-btn {
       background: none;
       border: none;
-      color: #cbd5e1;
       font-size: 1.1rem;
       cursor: pointer;
       padding: 4px;
       flex-shrink: 0;
       line-height: 1;
     }
+    .edit-btn { color: #cbd5e1; }
+    .edit-btn:hover { color: var(--blue); }
+    .delete-btn { color: #cbd5e1; }
     .delete-btn:hover { color: var(--red); }
 
     /* Filter bar */
@@ -301,7 +304,7 @@
 <div class="modal-backdrop" id="modal" onclick="closeOnBackdrop(event)">
   <div class="modal">
     <div class="drag-handle"></div>
-    <h2>新增物品</h2>
+    <h2 id="modal-title">新增物品</h2>
     <div class="form-group">
       <label>物品名稱</label>
       <input type="text" id="f-name" placeholder="例：維他命 C、防曬乳" maxlength="40">
@@ -343,6 +346,7 @@
 
   let items = JSON.parse(localStorage.getItem('expiry-items') || '[]');
   let currentFilter = 'all';
+  let editingId = null;
 
   function save() {
     localStorage.setItem('expiry-items', JSON.stringify(items));
@@ -383,7 +387,10 @@
           <div class="card-meta">${item.brand ? escHtml(item.brand) + '　' : ''}${cat.label}　到期：${dateStr}${item.note ? '　' + escHtml(item.note) : ''}</div>
         </div>
         <span class="card-badge ${badge.cls}">${badge.text}</span>
-        <button class="delete-btn" onclick="deleteItem('${item.id}')" title="刪除">✕</button>
+        <div class="card-actions">
+          <button class="edit-btn" onclick="editItem('${item.id}')" title="編輯">✎</button>
+          <button class="delete-btn" onclick="deleteItem('${item.id}')" title="刪除">✕</button>
+        </div>
       </div>`;
   }
 
@@ -454,11 +461,27 @@
   }
 
   function openModal() {
+    editingId = null;
+    document.getElementById('modal-title').textContent = '新增物品';
     document.getElementById('f-name').value = '';
     document.getElementById('f-brand').value = '';
     document.getElementById('f-date').value = '';
     document.getElementById('f-note').value = '';
     document.getElementById('f-cat').value = 'medicine';
+    document.getElementById('modal').classList.add('open');
+    setTimeout(() => document.getElementById('f-name').focus(), 300);
+  }
+
+  function editItem(id) {
+    const item = items.find(i => i.id === id);
+    if (!item) return;
+    editingId = id;
+    document.getElementById('modal-title').textContent = '編輯物品';
+    document.getElementById('f-name').value = item.name;
+    document.getElementById('f-brand').value = item.brand || '';
+    document.getElementById('f-date').value = item.date;
+    document.getElementById('f-note').value = item.note || '';
+    document.getElementById('f-cat').value = item.cat;
     document.getElementById('modal').classList.add('open');
     setTimeout(() => document.getElementById('f-name').focus(), 300);
   }
@@ -481,7 +504,12 @@
     if (!name) { alert('請輸入物品名稱'); return; }
     if (!date) { alert('請選擇到期日'); return; }
 
-    items.push({ id: Date.now().toString(), name, brand, date, cat, note });
+    if (editingId) {
+      const idx = items.findIndex(i => i.id === editingId);
+      if (idx !== -1) items[idx] = { ...items[idx], name, brand, date, cat, note };
+    } else {
+      items.push({ id: Date.now().toString(), name, brand, date, cat, note });
+    }
     save();
     render();
     closeModal();
